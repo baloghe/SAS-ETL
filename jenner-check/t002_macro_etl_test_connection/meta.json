@@ -1,0 +1,7 @@
+{
+  "bundle": "t002_macro_etl_test_connection",
+  "source_file": "macros/etl_test_connection.sas",
+  "source_blob_sha": "93762753e22196332b0b3dc5022d6fbdb712d457",
+  "source_commit": "670f7c342697ca7b72ba8fcd71b9ddd7d469291a",
+  "notes": "etl_test_connection macro called with existing, missing and mixed table lists (cases from the file's own test notes). Header comment opener left as in the source (file already starts with a normal comment)."
+}

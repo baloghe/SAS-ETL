@@ -1,0 +1,20 @@
+{
+  "_captured_at": "2026-12-16T10:41:47.036395Z",
+  "_captured_run_id": "r_9f4fccc9c5f84e939ea9c5d0524d10f1",
+  "status": "ok",
+  "exit_code": 0,
+  "log_contains": [
+    "case-existing tmpallexists=|1|",
+    "case-all-missing tmpallexists=|0|",
+    "case-mixed tmpallexists=|0|",
+    "case-both-exist tmpallexists=|1|"
+  ],
+  "log_does_not_contain": [
+    "ERROR:",
+    "[JENNER-ERROR"
+  ],
+  "diagnostics": {
+    "parse_warnings": [],
+    "runtime_warnings": []
+  }
+}

@@ -1,0 +1,198 @@
+1          /* cap input rows for the captured run */
+2          options obs=100;
+NOTE: Option OBS changed to 100.
+3
+4          /***************************************************************************************/
+5          /** Usage: checks existence of given tables and generates return code in a predefined
+6                     macro variable
+7
+8          	"returns" 	0 if all tables exist
+9          				1 if at least one table doesn't exist
+10         				nothing if a mandatory parameter was omitted
+11         */
+12         /***************************************************************************************/
+13         /*
+14         /** Parameters:
+15         		inTables  	MANDATORY 	fully qualified table references separated with blanks
+16
+17         		outResult	MANDATORY	returning macro variable
+18         */
+19         /** Example:
+20         	%etl_test_connection(
+21         			 inTables=	work.apple
+22         		                distora.apfel
+23         		                distmss.pomme
+24         			,outResult=	tmpallexist
+25         		);
+26         	%put tmpallexist=|&tmpallexist.|;
+27         */
+28         /** Checks:
+29         	all mandatory parameters have been provided
+30         */
+31
+32         %macro etl_test_connection(
+33         			 inTables=
+34         			,outResult=
+35         		);
+36
+37         %local 	tmpcnt
+38         		tmptable
+39         		tmptablenum
+40         		;
+41
+42         /** check parameters */
+43         %if &inTables= or &outResult= %then %do;
+44         	%put etl_test_connection :: missing parameter inTables=|&inTables.|, outResult=|&outResult.|;
+45         	%goto exitmacro;
+46         %end;
+47
+48         /** separate tables */
+49         data _null_;
+50         	length tmptables $32000;
+51         	tmptables = trim(compbl("&inTables.")) || " ";
+52         	length tbl $50 i 8;
+53         	i=1;
+54         	tbl = scan(tmptables,i, " ");
+55         	do while(tbl ne '');
+56         		call symput ( "tmptable"||compress(put(i,best6.-l)) , compress(tbl) );
+57         		i+1;
+58         		tbl = scan(tmptables,i, " ");
+59         	end;
+60         	i = i-1;
+61         	call symput ("tmptablenum", compress(put(i,best6.-l)));
+62         run;
+63
+64         /** check their existence */
+65         %let &outResult.=0;
+66         %do tmpcnt=1 %to &tmptablenum;
+67         	%let &outResult.=%eval( &&&outResult + %eval( 1 - %sysfunc(exist(&&tmptable&tmpcnt)) ) );
+68         	%if %sysfunc(exist(&&tmptable&tmpcnt)) = 0 %then %do;
+69         		%put MISSING TABLE: &&tmptable&tmpcnt;
+70         	%end;
+71         %end;
+72
+73         /** reverse result in order to comply with "normal" boolean vars, i.e. FALSE=0, TRUE>0 */
+74         %if &&&outResult=0 %then %let &outResult.=1;  /* all tables exist */
+75         %else %let &outResult.=0;                     /* at least one table does not exist */
+76
+77         %exitmacro:
+78         %mend etl_test_connection;
+79
+80
+81
+82         /* Test cases
+83         Case01: missing parameters
+84         	%etl_test_connection();
+85
+86         	Result: etl_test_connection :: missing parameter inTables=||, outResult=||
+87
+88         Case02: only inTables filled
+89         	proc datasets nolist nodetails library=work; delete apple; run;
+90         	%etl_test_connection(inTables=work.apple);
+91
+92         	Result: etl_test_connection :: missing parameter inTables=|work.apple|, outResult=||
+93
+94         Case03: table not exists and outResult defined
+95         	proc datasets nolist nodetails library=work; delete apple; run;
+96         	%let tmpallexists=;
+97         	%etl_test_connection(inTables=work.apple, outResult=tmpallexists);
+98         	%put tmpallexists=|&tmpallexists.|;
+99
+100        	Result: tmpallexists=|0|
+101
+102        Case04: table exists and outResult defined
+103        	data apple; length x 8; x=1; run;
+104        	%let tmpallexists=;
+105        	%etl_test_connection(inTables=work.apple, outResult=tmpallexists);
+106        	%put tmpallexists=|&tmpallexists.|;
+107
+108        	Result: tmpallexists=|1|
+109
+110        Case05: many missing tables and outResult defined
+111        	proc datasets nolist nodetails library=work; delete t1 t2 t3 t4; run;
+112        	%let tmpallexists=;
+113        	%etl_test_connection(inTables=work.t1 work.t2 work.t3 work.t4, outResult=tmpallexists);
+114        	%put tmpallexists=|&tmpallexists.|;
+115
+116        	Result: tmpallexists=|0|
+117
+118        Case06: missing and non-missing tables and outResult defined
+119        	data apple; length x 8; x=1; run;
+120        	data apfel; length x 8; x=2; run;
+121        	proc datasets nolist nodetails library=work; delete t1 t2 t3 t4; run;
+122        	%let tmpallexists=;
+123        	%etl_test_connection(inTables=work.t1 work.apple work.t3 work.apfel, outResult=tmpallexists);
+124        	%put tmpallexists=|&tmpallexists.|;
+125
+126        	Result: tmpallexists=|0|
+127
+128        */
+129
+130
+131
+132        data apple; length x 8; x=1; run;
+
+NOTE: The data set WORK.APPLE has 1 observations and 1 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+133        data apfel; length x 8; x=2; run;
+
+NOTE: The data set WORK.APFEL has 1 observations and 1 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+134
+135        %let tmpallexists=;
+136        %etl_test_connection(inTables=work.apple, outResult=tmpallexists);
+
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+137        %put case-existing tmpallexists=|&tmpallexists.|;
+case-existing tmpallexists=|1|
+138
+139        %let tmpallexists=;
+140        %etl_test_connection(inTables=work.t1 work.t2 work.t3 work.t4, outResult=tmpallexists);
+
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+MISSING TABLE: work.t1
+MISSING TABLE: work.t2
+MISSING TABLE: work.t3
+MISSING TABLE: work.t4
+141        %put case-all-missing tmpallexists=|&tmpallexists.|;
+case-all-missing tmpallexists=|0|
+142
+143        %let tmpallexists=;
+144        %etl_test_connection(inTables=work.t1 work.apple work.t3 work.apfel, outResult=tmpallexists);
+
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+MISSING TABLE: work.t1
+MISSING TABLE: work.t3
+145        %put case-mixed tmpallexists=|&tmpallexists.|;
+case-mixed tmpallexists=|0|
+146
+147        %let tmpallexists=;
+148        %etl_test_connection(inTables=work.apple work.apfel, outResult=tmpallexists);
+
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+149        %put case-both-exist tmpallexists=|&tmpallexists.|;
+case-both-exist tmpallexists=|1|

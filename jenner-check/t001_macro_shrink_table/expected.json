@@ -1,0 +1,19 @@
+{
+  "_captured_at": "2026-12-16T10:41:47.033209Z",
+  "_captured_run_id": "r_74d7876f54dd43188b0d2c020ceded09",
+  "status": "ok",
+  "exit_code": 0,
+  "log_contains": [
+    "varlensC=19",
+    "SZOVEG $ 19",
+    "varlistC=SZOVEG"
+  ],
+  "log_does_not_contain": [
+    "ERROR:",
+    "[JENNER-ERROR"
+  ],
+  "diagnostics": {
+    "parse_warnings": [],
+    "runtime_warnings": []
+  }
+}

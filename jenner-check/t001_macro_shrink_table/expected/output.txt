@@ -1,0 +1,30 @@
+                                                   The Jenner System            10:41 Wednesday, December 16, 2026     1
+
+                                  Column    Column
+Column Name                       Type      Length
+--------------------------------------------------
+ertek                             num            8
+datum                             num            4
+szoveg                            char          40
+ertek2                            num            8
+dstmp                             num            8
+
+                                                   The Jenner System            10:41 Wednesday, December 16, 2026     2
+
+                                  Column    Column
+Column Name                       Type      Length
+--------------------------------------------------
+ERTEK                             num            8
+DATUM                             num            4
+SZOVEG                            char          19
+ERTEK2                            num            8
+DSTMP                             num            8
+
+                                                   The Jenner System            10:41 Wednesday, December 16, 2026     3
+
+          Obs                     ERTEK         DATUM    SZOVEG                 ERTEK2                  DSTMP
+
+           1                         30    2018-09-30    hhh                     21915     01JAN2020:10:00:00
+           2                     30.000    2018-09-30    abc                     21915     01JAN2020:10:00:00
+           3                 30.000.010    2018-09-30    hhh             dfg     21915     01JAN2020:10:00:00
+
