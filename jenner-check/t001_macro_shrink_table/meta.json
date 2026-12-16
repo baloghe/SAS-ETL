@@ -1,0 +1,7 @@
+{
+  "bundle": "t001_macro_shrink_table",
+  "source_file": "macros/shrink_table.sas",
+  "source_blob_sha": "f993a1e0802c9fc80c2a83d6cc2214fb78641483",
+  "source_commit": "670f7c342697ca7b72ba8fcd71b9ddd7d469291a",
+  "notes": "shrink_table macro called on a 3-row table with a padded $40 text column; shrinks it to the longest stripped value (19). Header comment opener \"*/\" changed to \"/*\" so the file parses; macro body untouched; the commented test table was reproduced as the caller with fixed date/datetime values."
+}

@@ -1,0 +1,265 @@
+1          /* cap input rows for the captured run */
+2          options obs=100;
+NOTE: Option OBS changed to 100.
+3
+4          /*------------------------------------------------------------------------*
+5          | Usage: identifies duplicate rows (according to a given set of 		  |
+6          |            KEY columns) in a table                                      |
+7          | 		                                                                  |
+8          | Parameters:                                                             |
+9          | 	inTbl  			MANDATORY 	table to be shrinked                      |
+10         |                                                                         |
+11         | Example:                                                                |
+12         | 	%shrink_table(WORK.CONNIDS_DUPS);                                     |
+13         |                                                                         |
+14         | Checks:                                                                 |
+15         | 	table (to be shrinked) exists                                         |
+16         --------------------------------------------------------------------------*/
+17         %macro shrink_table(
+18         			inTbl
+19         		);
+20
+21         %local	dsid
+22         		rc
+23         		i j
+24         		varlist
+25         		varlistC
+26         		varlist_len
+27         		varlistC_len
+28         		varlens
+29         		varlensC
+30         		varfmts
+31         		tmpvarname
+32         		tmptableempty
+33         		;
+34
+35         %let dsid=%sysfunc(open(&inTbl));
+36         %if &dsid eq 0 %then %do;
+37         	%put shrink_table :: table &inTbl. could not be opened! exit macro;
+38         	%goto exitmacro;
+39         %end; %else %do;
+40         	%let rc=%sysfunc(fetch(&dsid));
+41         	%let varlist=;
+42         	%let varlist_len=0;
+43         	%let varlistC=;
+44         	%let varlistC_len=0;
+45         	%let varfmts=;
+46         	%let varlens=;
+47         	%do i=1 %to %sysfunc(attrn(&dsid,nvars));
+48         		/* all vars */
+49         		%let varlist = &varlist. %upcase(%sysfunc(VARNAME(&dsid,&i)));
+50         		%let varlens = &varlens. %sysfunc(VARLEN(&dsid,&i));
+51         		%let varlist_len=%eval(&varlist_len.+1);
+52         		/* second list for char vars only */
+53         		%if %sysfunc(VARTYPE(&dsid,&i)) eq %str(C) %then %do;
+54         			%let varlistC = &varlistC. %upcase(%sysfunc(VARNAME(&dsid,&i)));
+55         			%let varlistC_len=%eval(&varlistC_len.+1);
+56         		%end;
+57         		%if "%sysfunc(VARFMT(&dsid,&i))" ^= "" %then %do;
+58         			%let varfmts = &varfmts %upcase(%sysfunc(VARNAME(&dsid,&i))) %sysfunc(VARFMT(&dsid,&i));
+59         		%end;
+60         	%end;/*next var*/
+61         %end;
+62         %put varlistC=&varlistC.;
+63
+64         %if "&varlistC" eq "" %then %do;
+65         	%put varlistC is empty => nothing to shrink. Exit macro;
+66         	%goto exitmacro;
+67         %end;
+68
+69         %let tmptableempty=YES;
+70         data _null_;
+71         	set &inTbl(obs=1);
+72         	call symput ("tmptableempty","NO");
+73         run;
+74         %if "&tmptableempty"="YES" %then %do;
+75         	%put Table &inTbl is empty => nothing to shrink. Exit macro;
+76         	%goto exitmacro;
+77         %end;
+78
+79         /* measure char var effective lengths after strip(.) */
+80         data _null_;
+81         	set &inTbl.(
+82         			keep=&varlistC.
+83         		)
+84         		end=vege
+85         		;
+86         	/* var length counters for char vars */
+87         	length
+88         		%do i=1 %to &varlistC_len.;
+89         			___varlen_&i.
+90         		%end;
+91         		8
+92         		;
+93
+94         	retain
+95         		%do i=1 %to &varlistC_len.;
+96         			___varlen_&i. 0
+97         		%end;
+98         		;
+99         	%do i=1 %to &varlistC_len.;
+100        		if length(strip(%scan(&varlistC.,&i.,' '))) gt ___varlen_&i. then ___varlen_&i.=length(strip(%scan(&varlistC.,&i.,' ')));
+101        	%end;
+102
+103        	if(vege) then do;
+104        		length varlensC $32000;
+105        		varlensC= strip(varlensC)
+106        			%do i=1 %to &varlistC_len.;
+107        				|| " " || strip(put(___varlen_&i.,best32.))
+108        			%end;
+109        			;
+110        		call symput("varlensC",strip(varlensC));
+111        	end;
+112        run;
+113        %put varlensC=&varlensC.;
+114        %let rc=%sysfunc(close(&dsid));
+115
+116
+117
+118        /* effective shrinking */
+119        %let j=1;/*pointer for jth char var*/
+120
+121        %put --------> expected outcome:;
+122        %do i=1 %to &varlist_len.;
+123        				%let tmpvarname=%scan(&varlist.,&i.,' ');
+124        				%if &tmpvarname eq %scan(&varlistC.,&j.,' ') %then %do;
+125        					%put %scan(&varlistC.,&j.,' ') $ %scan(&varlensC.,&j.,' ');
+126        					%let j=%eval(&j + 1);
+127        				%end; %else %do;
+128        					%put %scan(&varlist.,&i.,' ') %scan(&varlens.,&i.,' ');
+129        				%end;
+130        %end;
+131
+132        %let j=1;/*pointer for jth char var*/
+133        data &inTbl.(
+134        			drop=%do i=1 %to &varlistC_len.;
+135        					______&i
+136        			     %end;
+137        		);
+138
+139        	length	%do i=1 %to &varlist_len.;
+140        				%let tmpvarname=%scan(&varlist.,&i.,' ');
+141        				%if &tmpvarname eq %scan(&varlistC.,&j.,' ') %then %do;
+142        					%scan(&varlistC.,&j.,' ') $ %scan(&varlensC.,&j.,' ')
+143        					%let j=%eval(&j + 1);
+144        				%end; %else %do;
+145        					%scan(&varlist.,&i.,' ') %scan(&varlens.,&i.,' ')
+146        				%end;
+147        			%end;
+148        			;
+149        	format &varfmts.;
+150
+151        	set &inTbl.(
+152        			rename=(
+153        					%do i=1 %to &varlistC_len.;
+154        						%scan(&varlistC.,&i.,' ') = ______&i
+155        					%end;
+156        					)
+157        		);
+158
+159        	%do i=1 %to &varlistC_len.;
+160        		%scan(&varlistC.,&i.,' ') = strip( ______&i );
+161        	%end;
+162        run;
+163
+164        %exitmacro:
+165        %let rc=%sysfunc(close(&dsid));
+166        %mend shrink_table;
+167
+168
+169        /*
+170        data abc;
+171        	length ertek 8 datum 4 szoveg $40 ertek2 8 dstmp 8;
+172        	format ertek commax22. datum yymmdd10. dstmp datetime19.;
+173        	datum = '30SEP2018'd;
+174        	dstmp = datetime();
+175        	ertek2 = date();
+176
+177        	ertek = 30; szoveg = "   hhh"; output;
+178        	ertek = 30000; szoveg = "abc             "; output;
+179        	ertek = 30000010; szoveg = "   hhh             dfg            "; output;
+180        run;
+181
+182        proc contents data=abc; run;
+183        proc sql;
+184        	select * from abc;
+185        quit;
+186
+187        %shrink_table(abc);
+188
+189        proc contents data=abc; run;
+190        proc sql;
+191        	select * from abc;
+192        quit;
+193        */
+194
+195        data abc;
+196        	length ertek 8 datum 4 szoveg $40 ertek2 8 dstmp 8;
+197        	format ertek commax22. datum yymmdd10. dstmp datetime19.;
+198        	datum = '30SEP2018'd;
+199        	dstmp = '01JAN2020:10:00:00'dt;
+200        	ertek2 = 21915;
+201
+202        	ertek = 30; szoveg = "   hhh"; output;
+203        	ertek = 30000; szoveg = "abc             "; output;
+204        	ertek = 30000010; szoveg = "   hhh             dfg            "; output;
+205        run;
+
+NOTE: The data set WORK.ABC has 3 observations and 5 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+206
+207        proc sql; select name, type, length from dictionary.columns where libname='WORK' and memname='ABC'; quit;
+NOTE: PROCEDURE SQL used (Total process time):
+      real time           0.01 seconds
+      cpu time            0.01 seconds
+      
+
+208        %shrink_table(abc);
+varlistC=SZOVEG
+
+NOTE: There were 1 observations read from the data set WORK.ABC.
+NOTE: DATA statement used (Total process time):
+      real time           0.01 seconds
+      cpu time            0.01 seconds
+      
+
+
+NOTE: There were 3 observations read from the data set WORK.ABC.
+NOTE: DATA statement used (Total process time):
+      real time           0.01 seconds
+      cpu time            0.01 seconds
+      
+
+varlensC=19
+--------> expected outcome:
+ERTEK 8
+DATUM 4
+SZOVEG $ 19
+ERTEK2 8
+DSTMP 8
+
+NOTE: There were 3 observations read from the data set WORK.ABC.
+NOTE: The data set WORK.ABC has 3 observations and 5 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.01 seconds
+      cpu time            0.01 seconds
+      
+
+209        proc sql; select name, type, length from dictionary.columns where libname='WORK' and memname='ABC'; quit;
+NOTE: PROCEDURE SQL used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+210        proc print data=abc; run;
+
+NOTE: There were 3 observations read from the data set WORK.ABC.
+NOTE: PROCEDURE PRINT used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
